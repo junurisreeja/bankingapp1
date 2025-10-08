@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Food Delivery App - Creational Patterns Demo</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      max-width: 700px;
+      margin: 40px auto;
+      background: #f9f9f9;
+      padding: 20px;
+      border-radius: 8px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    }
+    h1 {
+      text-align: center;
+      color: #333;
+    }
+    label {
+      display: block;
+      margin: 10px 0 5px;
+      font-weight: bold;
+    }
+    select, input[type="text"], button {
+      width: 100%;
+      padding: 8px;
+      margin-bottom: 15px;
+      border-radius: 4px;
+      border: 1px solid #ccc;
+      box-sizing: border-box;
+      font-size: 16px;
+    }
+    button {
+      background-color: #28a745;
+      color: white;
+      border: none;
+      cursor: pointer;
+      font-weight: bold;
+    }
+    button:hover {
+      background-color: #218838;
+    }
+    #orderSummary {
+      background: white;
+      padding: 15px;
+      border-radius: 6px;
+      box-shadow: 0 1px 5px rgba(0,0,0,0.1);
+      white-space: pre-wrap;
+    }
+    .clone-btn {
+      background-color: #007bff;
+      margin-top: -10px;
+    }
+    .clone-btn:hover {
+      background-color: #0056b3;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>Food Delivery App - Payment & Order</h1>
+
+  <label for="paymentType">Select Payment Method:</label>
+  <select id="paymentType">
+    <option value="UPI">UPI</option>
+    <option value="Wallet">Wallet</option>
+    <option value="COD">Cash on Delivery (COD)</option>
+    <option value="CreditCard">Credit Card</option>
+  </select>
+
+  <label for="itemsInput">Order Items (comma separated):</label>
+  <input type="text" id="itemsInput" placeholder="e.g., Pizza, Coke, Fries" />
+
+  <label for="addressInput">Delivery Address:</label>
+  <input type="text" id="addressInput" placeholder="123, Main Street, City" />
+
+  <button id="placeOrderBtn">Place Order</button>
+  <button id="cloneOrderBtn" class="clone-btn" disabled>Clone Last Order</button>
+
+  <h2>Order Summary:</h2>
+  <div id="orderSummary">No order placed yet.</div>
+
+<script>
+  // ========== 1. Singleton ========== //
+  // AppConfig singleton to hold app-wide config/settings
+  const AppConfig = (function () {
+    let instance;
+
+    function createInstance() {
+      return {
+        appName: "Food Delivery Demo",
+        currency: "?",
+        supportedPayments: ["UPI", "Wallet", "COD", "CreditCard"]
+      };
+    }
+
+    return {
+      getInstance: function () {
+        if (!instance) {
+          instance = createInstance();
+        }
+        return instance;
+      }
+    };
+  })();
+
+  // ========== 2. Factory Method ========== //
+  // Create a single payment method object based on type
+  class PaymentMethod {
+    pay(amount) {
+      throw new Error("pay() method must be implemented");
+    }
+  }
+
+  class UPIPayment extends PaymentMethod {
+    pay(amount) {
+      return `Paid ?${amount} via UPI.`;
+    }
+  }
+
+  class WalletPayment extends PaymentMethod {
+    pay(amount) {
+      return `Paid ?${amount} from Wallet balance.`;
+    }
+  }
+
+  class CODPayment extends PaymentMethod {
+    pay(amount) {
+      return `Payment of ?${amount} will be collected on delivery (COD).`;
+    }
+  }
+
+  class CreditCardPayment extends PaymentMethod {
+    pay(amount) {
+      return `Paid ?${amount} using Credit Card.`;
+    }
+  }
+
+  class PaymentMethodFactory {
+    static createPaymentMethod(type) {
+      switch(type) {
+        case "UPI": return new UPIPayment();
+        case "Wallet": return new WalletPayment();
+        case "COD": return new CODPayment();
+        case "CreditCard": return new CreditCardPayment();
+        default: throw new Error("Invalid payment type");
+      }
+    }
+  }
+
+  // ========== 3. Abstract Factory ==========
+  // Create families of payment types without specifying concrete classes
+
+  class PaymentFactory {
+    createUPIPayment() { return new UPIPayment(); }
+    createWalletPayment() { return new WalletPayment(); }
+    createCODPayment() { return new CODPayment(); }
+    createCreditCardPayment() { return new CreditCardPayment(); }
+  }
+
+  // In this example, the Abstract Factory is basically the PaymentFactory which can create all related payment objects.
+
+  // ========== 4. Builder ==========
+  // Build complex Order object step-by-step
+  class Order {
+    constructor() {
+      this.items = [];
+      this.address = "";
+      this.paymentMethod = null;
+      this.status = "Pending";
+    }
+
+    clone() {
+      // Prototype pattern: clone this order
+      const cloned = new Order();
+      cloned.items = [...this.items];
+      cloned.address = this.address;
+      cloned.paymentMethod = this.paymentMethod; // reference; PaymentMethods are stateless here
+      cloned.status = this.status;
+      return cloned;
+    }
+  }
+
+  class OrderBuilder {
+    constructor() {
+      this.order = new Order();
+    }
+
+    addItems(items) {
+      this.order.items = items;
+      return this;
+    }
+
+    setAddress(address) {
+      this.order.address = address;
+      return this;
+    }
+
+    setPaymentMethod(paymentMethod) {
+      this.order.paymentMethod = paymentMethod;
+      return this;
+    }
+
+    build() {
+      // Can add validation here
+      if (!this.order.items.length) throw new Error("Order must have items");
+      if (!this.order.address) throw new Error("Delivery address required");
+      if (!this.order.paymentMethod) throw new Error("Payment method required");
+      return this.order;
+    }
+  }
+
+  // ========== UI and Logic ========== //
+
+  const paymentTypeSelect = document.getElementById("paymentType");
+  const itemsInput = document.getElementById("itemsInput");
+  const addressInput = document.getElementById("addressInput");
+  const placeOrderBtn = document.getElementById("placeOrderBtn");
+  const orderSummaryDiv = document.getElementById("orderSummary");
+  const cloneOrderBtn = document.getElementById("cloneOrderBtn");
+
+  let lastOrder = null;
+
+  placeOrderBtn.addEventListener("click", () => {
+    try {
+      const items = itemsInput.value.split(",").map(s => s.trim()).filter(Boolean);
+      const address = addressInput.value.trim();
+      const paymentType = paymentTypeSelect.value;
+
+      // Abstract Factory usage: create payment method family
+      const paymentFactory = new PaymentFactory();
+
+      let paymentMethod;
+      switch(paymentType) {
+        case "UPI": paymentMethod = paymentFactory.createUPIPayment(); break;
+        case "Wallet": paymentMethod = paymentFactory.createWalletPayment(); break;
+        case "COD": paymentMethod = paymentFactory.createCODPayment(); break;
+        case "CreditCard": paymentMethod = paymentFactory.createCreditCardPayment(); break;
+        default: throw new Error("Unsupported payment type");
+      }
+
+      // Builder usage
+      const orderBuilder = new OrderBuilder();
+      const order = orderBuilder
+        .addItems(items)
+        .setAddress(address)
+        .setPaymentMethod(paymentMethod)
+        .build();
+
+      lastOrder = order;
+      cloneOrderBtn.disabled = false;
+
+      displayOrder(order);
+    } catch (e) {
+      alert("Error: " + e.message);
+    }
+  });
+
+  cloneOrderBtn.addEventListener("click", () => {
+    if (!lastOrder) return alert("No order to clone.");
+
+    const clonedOrder = lastOrder.clone();
+    // Show cloned order
+    displayOrder(clonedOrder, true);
+  });
+
+  function displayOrder(order, cloned = false) {
+    const amount = order.items.length * 100; // simulate amount, ?100 per item
+
+    const payStatus = order.paymentMethod.pay(amount);
+
+    orderSummaryDiv.textContent =
+      `${cloned ? "Cloned Order Summary:" : "Order Summary:"}\n` +
+      `Items: ${order.items.join(", ")}\n` +
+      `Address: ${order.address}\n` +
+      `Payment Method: ${paymentTypeSelect.value}\n` +
+      `Amount: ?${amount}\n` +
+      `${payStatus}\n` +
+      `Status: ${order.status}`;
+  }
+
+</script>
+
+</body>
+</html>
